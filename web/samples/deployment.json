@@ -1,0 +1,22 @@
+{
+  "addOns": {
+    "common": {
+      "name": "corpus meet addon",
+      "logoUrl": "https://schoolnewgen.com/kirat/GSUITEplugin.png"
+    },
+    "meet": {
+      "web": {
+        "supportsScreenSharing": true,
+        "logoUrl": "https://schoolnewgen.com/kirat/GSUITEplugin.png",
+        "addOnOrigins": ["https://situations-airplane-freeze-breed.trycloudflare.com"],
+        "sidePanelUrl": "https://situations-airplane-freeze-breed.trycloudflare.com",
+        "darkModeLogoUrl": "https://schoolnewgen.com/kirat/GSUITEplugin.png"
+      }
+    },
+    "httpOptions": {
+      "granularOauthPermissionSupport": "OPT_IN"
+    }
+  }
+}
+
+

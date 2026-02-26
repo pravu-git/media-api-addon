@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Meet Add-on Side Panel</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://www.gstatic.com https://*.gstatic.com https://accounts.google.com https://*.google.com https://*.googleapis.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com https://*.gstatic.com https://accounts.google.com https://*.google.com https://*.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com https://*.gstatic.com https://*.google.com; font-src 'self' data: https: blob: https://fonts.gstatic.com https://*.gstatic.com https://*.googleusercontent.com https://*.google.com https://cdn.ngrok.com https://assets.ngrok.com; img-src 'self' data: https: blob: https://www.gstatic.com https://*.gstatic.com https://*.googleusercontent.com https://*.google.com https://ngrok.com https://*.ngrok-free.dev https://*.ngrok-free.app; connect-src 'self' ws: wss: https://www.gstatic.com https://*.gstatic.com https://*.google.com https://*.googleapis.com; frame-ancestors https://meet.google.com https://*.google.com; frame-src https://accounts.google.com https://*.google.com; object-src 'none'; base-uri 'self';">
+  <style>
+    body { font-family: sans-serif; padding: 20px; text-align: center; }
+    h1 { color: #3c4043; }
+    button {
+      background-color: #1a73e8;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      cursor: pointer;
+      border-radius: 4px;
+      margin: 5px;
+    }
+    button:hover {
+      background-color: #1557b0;
+    }
+    button:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+    #status {
+      padding: 10px;
+      margin: 10px;
+      background: #f0f0f0;
+      border-radius: 4px;
+    }
+    #session-status {
+      padding: 10px;
+      margin: 10px;
+      background: #e8f5e9;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    #status {
+      max-height: 200px;
+      overflow-y: auto;
+      text-align: left;
+      font-size: 12px;
+    }
+    #status div {
+      margin: 2px 0;
+    }
+    video, audio {
+      display: none;
+    }
+  </style>
+  <!-- Google OAuth -->
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <!-- Meet Add-ons SDK - must load before bundle.js -->
+  <script src="https://www.gstatic.com/meetjs/addons/1.1.0/meet.addons.js"></script>
+  <!-- Media API bundle -->
+  <script src="/dist/bundle.js"></script>
+</head>
+ 
+<body>
+  <h1>Meet Add-on Side Panel</h1>
+ 
+  <div id="status-text" style="padding:10px; margin:10px; background:#f0f0f0; border-radius:4px;">
+    Status: <span id="status-text-inner">Loading...</span>
+  </div>
+ 
+  <div id="session-status">Session Status: Not Connected</div>
+ 
+  <div style="margin: 20px 0;">
+    <button id="record-button">Record</button>
+    <button id="start-activity">Launch Main Stage Activity</button>
+  </div>
+ 
+  <div id="status"></div>
+ 
+  <video id="video-1" autoplay></video>
+  <audio id="audio-1" autoplay></audio>
+ 
+  <script>
+    const CLOUD_PROJECT_NUMBER = "151989094221";
+    const GOOGLE_CLIENT_ID = "151989094221-4cfemfo2mkvmn9n6fo6n8iplu7ns8jv0.apps.googleusercontent.com";
+    const MAIN_STAGE_URL = window.location.origin + "/mainstage.html";
+ 
+    const statusEl = document.getElementById("status-text-inner");
+    const recordButton = document.getElementById("record-button");
+    const activityButton = document.getElementById("start-activity");
+    let sidePanelClient = null;
+    let meetingInfo = null;
+ 
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+      console.log("[Add-on]", msg);
+    }
+ 
+    function updateStatus(msg, error = false) {
+      const div = document.getElementById("status");
+      if (div) {
+        const p = document.createElement("div");
+        p.textContent = msg;
+        p.style.color = error ? "red" : "black";
+        div.appendChild(p);
+        div.scrollTop = div.scrollHeight;
+      }
+      console.log(msg);
+    }
+ 
+    // Wait for Meet SDK to be available
+    async function waitForMeetSDK() {
+      let retries = 0;
+      const maxRetries = 100; // 10 seconds
+      while (!window.meet || !window.meet.addon) {
+        if (retries++ > maxRetries) {
+          throw new Error('Meet SDK failed to load after 10 seconds');
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      console.log('✅ Meet SDK loaded');
+    }
+ 
+    async function init() {
+      try {
+        setStatus("Initializing...");
+ 
+        // Wait for SDK to load
+        await waitForMeetSDK();
+ 
+        // Check for meet_sdk parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        const meetSdk = urlParams.get('meet_sdk');
+        if (!meetSdk) {
+          console.error('❌ meet_sdk parameter missing in URL');
+          throw new Error('Missing meet_sdk parameter');
+        }
+        console.log('✅ meet_sdk parameter found');
+ 
+        setStatus("Creating session...");
+ 
+        const session = await window.meet.addon.createAddonSession({
+          cloudProjectNumber: CLOUD_PROJECT_NUMBER,
+        });
+ 
+        setStatus("Creating side panel client...");
+ 
+        sidePanelClient = await session.createSidePanelClient();
+       
+        // Get meeting info for recording
+        meetingInfo = await sidePanelClient.getMeetingInfo();
+        localStorage.setItem("meet_meeting_info", JSON.stringify(meetingInfo));
+        console.log("📦 Meeting info stored:", meetingInfo);
+ 
+        setStatus("Ready");
+ 
+        // Setup record button
+        recordButton.onclick = async () => {
+          try {
+            setStatus("Requesting OAuth...");
+            recordButton.disabled = true;
+
+            // Check if Google OAuth library is loaded
+            if (!window.google || !window.google.accounts) {
+              throw new Error("Google OAuth library not loaded. Please refresh the page.");
+            }
+
+            // Show helpful message about popup
+            updateStatus("A popup window will open for OAuth. Please allow popups and complete the authorization.");
+
+            const client = google.accounts.oauth2.initTokenClient({
+              client_id: GOOGLE_CLIENT_ID,
+              scope: 'https://www.googleapis.com/auth/meetings.space.created https://www.googleapis.com/auth/meetings.conference.media.readonly https://www.googleapis.com/auth/meetings.space.readonly https://www.googleapis.com/auth/meetings.conference.media.audio.readonly https://www.googleapis.com/auth/meetings.conference.media.video.readonly https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile',
+              callback: async (tokenResponse) => {
+                console.log('OAuth response:', tokenResponse);
+                window.tokenResponse = tokenResponse;
+
+                const authToken = window.tokenResponse.access_token;
+
+                let recordingEmail = null;
+                try {
+                  const resp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                    headers: { Authorization: `Bearer ${authToken}` }
+                  });
+                  if (resp.ok) {
+                    const userInfo = await resp.json();
+                    recordingEmail = userInfo.email || null;
+                  } else {
+                    console.warn('Failed to fetch user info. Status:', resp.status);
+                  }
+                } catch (e) {
+                  console.warn('Failed to fetch user info for email:', e);
+                }
+
+                if (recordingEmail) {
+                  meetingInfo = meetingInfo || {};
+                  meetingInfo.recordingInitiatorEmail = recordingEmail;
+                  meetingInfo.userEmail = recordingEmail;
+                  try {
+                    localStorage.setItem("meet_meeting_info", JSON.stringify(meetingInfo));
+                  } catch (e) {
+                    console.warn('Failed to persist meeting info with email:', e);
+                  }
+                  updateStatus("Recording for user: " + recordingEmail);
+                }
+
+                const videoStreamCount = 1;
+                const enableAudio = true;
+               
+                setStatus("Creating media client...");
+                createClient(meetingInfo.meetingId, videoStreamCount, enableAudio, authToken);
+
+                setStatus("Joining meeting...");
+                joinMeeting().then(() => {
+                  setStatus("Recording started");
+                  updateStatus("Successfully joined meeting and started recording");
+                }).catch(err => {
+                  console.error("Failed to join meeting:", err);
+                  setStatus("Failed to join meeting");
+                  updateStatus("Failed to join meeting: " + err.message, true);
+                  recordButton.disabled = false;
+                });
+              },
+              error_callback: (errorResponse) => {
+                console.error('OAuth error:', errorResponse);
+                setStatus("OAuth failed");
+                
+                // Provide helpful error messages based on error type
+                if (errorResponse.type === 'popup_closed' || errorResponse.message?.includes('Popup window closed')) {
+                  updateStatus("❌ OAuth popup was closed. Please try again and:", true);
+                  updateStatus("   1. Allow popups for this site (check browser address bar)", true);
+                  updateStatus("   2. Don't close the popup window", true);
+                  updateStatus("   3. Complete the authorization in the popup", true);
+                  updateStatus("   4. Make sure you're using the same account where add-on is installed", true);
+                } else if (errorResponse.type === 'popup_blocked') {
+                  updateStatus("❌ Browser blocked the popup. Please:", true);
+                  updateStatus("   1. Allow popups for " + window.location.hostname, true);
+                  updateStatus("   2. Check browser settings → Site permissions → Pop-ups and redirects", true);
+                } else {
+                  updateStatus("❌ OAuth error: " + JSON.stringify(errorResponse), true);
+                }
+                recordButton.disabled = false;
+              },
+            });
+            window.client = client;
+            
+            // Request access token (this opens the popup)
+            client.requestAccessToken();
+            
+            // Set a timeout to detect if popup was blocked
+            setTimeout(() => {
+              if (recordButton.disabled && !window.tokenResponse) {
+                updateStatus("⚠️ If no popup appeared, your browser may be blocking it.", true);
+                updateStatus("   Please check your browser's popup blocker settings.", true);
+              }
+            }, 2000);
+            
+          } catch (err) {
+            console.error("Record button error:", err);
+            setStatus("Error: " + err.message);
+            updateStatus("❌ Error: " + err.message, true);
+            recordButton.disabled = false;
+          }
+        };
+ 
+        // Setup activity button
+        activityButton.onclick = async () => {
+          try {
+            setStatus("Starting activity...");
+            await sidePanelClient.startActivity({
+              mainStageUrl: MAIN_STAGE_URL,
+            });
+            setStatus("Main stage launched");
+            updateStatus("✅ Main stage activity launched");
+          } catch (err) {
+            console.error("Activity error:", err);
+            setStatus("Failed to start activity");
+            updateStatus("❌ Failed to start activity: " + err.message, true);
+          }
+        };
+ 
+        // Get user info
+        try {
+          const user = await sidePanelClient.getUser();
+          console.log("User:", user);
+          sidePanelClient.broadcastMessage({ type: 'join', user });
+        } catch (err) {
+          console.warn("Could not get user:", err);
+        }
+ 
+        console.log("Side panel client:", sidePanelClient);
+ 
+      } catch (err) {
+        console.error("Init failed:", err);
+        setStatus("Error: " + err.message);
+        updateStatus("❌ Initialization error: " + err.message, true);
+      }
+    }
+ 
+    // Initialize when DOM is ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
+ 
+ 

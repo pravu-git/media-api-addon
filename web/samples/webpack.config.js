@@ -1,0 +1,61 @@
+/*
+ * Copyright 2024 Google LLC
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/**
+ * @fileoverview Description of this file.
+ */
+const path = require('path');
+const webpack = require('webpack');
+// Load environment variables from .env file in root directory (f1 folder)
+require('dotenv').config({ path: path.join(__dirname, '../../../../.env') });
+
+module.exports = {
+  entry : './script.ts',  // Main entry point
+  target : 'web',
+  mode : 'development',
+  devtool : 'inline-source-map',
+  output : {
+    filename : 'bundle.js',
+    path : path.resolve(__dirname, 'dist'),
+    libraryTarget : 'window',
+  },
+  module : {
+    rules :
+          [
+            {
+              test : /\.ts$/,
+              use : 'ts-loader',
+              exclude : /testing/,
+            },
+          ],
+  },
+  resolve : {
+    extensions : ['.ts', '.js'],
+    modules :
+            [
+              path.resolve(__dirname, '..'),
+              path.resolve(__dirname, 'node_modules'),
+            ],
+  },
+  plugins : [
+    new webpack.DefinePlugin({
+      'process.env.CLOUD_PROJECT_NUMBER': JSON.stringify(process.env.CLOUD_PROJECT_NUMBER || '1062056949277'),
+      'process.env.GOOGLE_CLIENT_ID': JSON.stringify(process.env.GOOGLE_CLIENT_ID || '1062056949277-8jim81jcm12l7c0e4h3fjprbftk9nmou.apps.googleusercontent.com'),
+      'process.env.MAIN_STAGE_URL': JSON.stringify(process.env.MAIN_STAGE_URL || ''),
+      'process.env.WEBSOCKET_URL': JSON.stringify(process.env.WEBSOCKET_URL || 'ws://localhost:3000'),
+    }),
+  ],
+};

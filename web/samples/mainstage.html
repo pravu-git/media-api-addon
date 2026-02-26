@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Sample Meet Add-on Main Stage</title>
+  <style>
+    body { font-family: sans-serif; padding: 40px; text-align: center; background-color: #f8f9fa; }
+    h1 { color: #1a73e8; }
+  </style>
+  <!-- Load the Meet add-ons SDK via script tag -->
+  <script src="https://www.gstatic.com/meetjs/addons/1.1.0/meet.addons.js"></script>
+</head>
+<body>
+  <h1>Welcome to the main stage!</h1>
+  <p>
+    This view is bigger and is also using the SDK loaded via a script tag.
+  </p>
+
+  <script>
+    // Replace with your actual Google Cloud project number
+    // Google Meet is providing: 151989094221 (from meet_sdk URL parameter)
+    // This MUST match your deployment configuration in Google Cloud Console
+    const CLOUD_PROJECT_NUMBER = '151989094221';
+
+     async function setUpMainStage() {
+    try {
+      const session = await window.meet.addon.createAddonSession({
+        cloudProjectNumber: CLOUD_PROJECT_NUMBER,
+      });
+
+      const mainStageClient = await session.createMainStageClient();
+      console.log('Add-on setup complete for main stage.');
+      console.log('Main stage client:', mainStageClient);
+      
+      // Display available methods for debugging
+      console.log('Available methods on mainStageClient:', Object.keys(mainStageClient));
+     
+
+   
+
+     
+
+      // Send to backend
+      
+
+    } catch (error) {
+      console.error(' Failed to set up main stage:', error);
+    }
+  }
+
+
+    document.body.onload = setUpMainStage;
+  </script>
+</body>
+</html>

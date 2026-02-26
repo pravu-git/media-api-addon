@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+      "target": "es2015",
+      "module": "ESNext",
+      "outDir": "./dist",
+      "sourceMap": true,
+      "esModuleInterop": true,
+      "forceConsistentCasingInFileNames": true,
+      "strict": true,
+      "noImplicitAny": true,
+      "noUnusedParameters": false,
+      "noImplicitReturns": true,
+      "noFallthroughCasesInSwitch": true,
+      "types": ["../types/mediacapture_transform"],
+      "lib": ["esnext", "dom"],
+      "baseUrl": ".",
+      "paths": {
+        "*": ["../*"]
+      },
+      "moduleResolution": "bundler"
+  }
+}
